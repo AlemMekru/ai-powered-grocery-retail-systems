@@ -1,0 +1,17 @@
+{
+  "GroceryRetail_Pricing": {
+    "Type": "Folder",
+    "ControlmServer": "workbench",
+    "Application": "GroceryRetail",
+    "SubApplication": "Pricing",
+    "Description": "Grocery retail pricing validation workflow",
+
+    "Validate_Nightly_Pricing": {
+      "Type": "Job:Command",
+      "Host": "workbench",
+      "RunAs": "workbench",
+      "Description": "Validate promotional pricing across 300 simulated grocery stores",
+      "Command": "/usr/bin/curl -fsS --max-time 70 -X POST 'http://172.17.0.1:5080/api/pricing/validate?scenario=valid'"
+    }
+  }
+}
