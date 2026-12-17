@@ -1,12 +1,27 @@
-# Grocery Retail Pricing & Incident Recovery
+# AI-Powered Mission-Critical Grocery Retail Systems
 
-A simulated grocery pricing feed contained two promotional prices for the same item at one store. The approved price was **CAD 4.00**. The duplicate listed **CAD 0.01**. The validator rejected the file, the API returned HTTP 422, and Control-M recorded a failed job.
+**Grocery pricing validation and incident recovery** · Built by [Alem Mekru](https://github.com/AlemMekru)
 
-This application support lab covers **300 simulated stores, 100 products and 30,000 store–product prices**. All data is synthetic. The first release uses rule-based validation. AI-assisted incident analysis is planned.
+I built this project to show how an application support team can catch conflicting promotional prices before a grocery chain imports them, investigate a failed overnight job, and verify that the corrected file is safe to load.
 
-[Incident investigation](incidents/INC-001/README.md) · [Control-M execution report](docs/controlm-execution-report.md) · [Oracle schema](database/scripts/001_create_retail_schema.sql)
+The simulation covers **300 stores, 100 products and 30,000 store-specific prices**. It uses synthetic data so anyone can reproduce the failure and recovery without access to a retailer’s systems.
 
-## Incident INC-001
+**Current release:** Rule-based validation, incident recovery and Oracle reconciliation. The project title reflects a longer-term goal of adding AI-assisted incident analysis. The current workflow uses no AI model.
+
+[Incident investigation](incidents/INC-001/README.md) · [Control-M execution report](docs/controlm-execution-report.md) · [Oracle schema](database/scripts/001_create_retail_schema.sql) · [About the author](#about-the-author)
+
+## What the system does
+
+| Support task | Implementation |
+| --- | --- |
+| Monitor a pricing batch | BMC Control-M Workbench runs in Docker and calls a C# ASP.NET Core 10 API on Ubuntu. |
+| Diagnose a failure | The Python validator identifies the conflicting store, SKU, line number and prices. The API returns HTTP 422 and the Control-M job fails. |
+| Recover the feed | An operator runs a Python script to compare the incident file with the approved feed, quarantine the extra row and preserve the original evidence. |
+| Verify the data | The operator revalidates the recovered CSV. A separate Oracle ETL process loads the approved baseline and reconciles row counts before committing. |
+
+## INC-001 · Two prices for the same bananas
+
+At store `STR002`, the approved promotional price for `SKU00001` was **CAD 4.00**. A second row listed **CAD 0.01**. Both prices were positive and below the regular price of CAD 4.70, so a range check alone would have accepted either one. Comparing the two rows with the approved feed showed which price to keep.
 
 | Stage | Observed result |
 | --- | --- |
@@ -16,9 +31,9 @@ This application support lab covers **300 simulated stores, 100 products and 30,
 | Recovery | An operator ran the recovery script against the approved reference. It quarantined one row and preserved the original input. |
 | Verification | The recovered file passed validation with 30,000 unique rows and zero errors. The API returned HTTP 200. |
 
-The price difference was CAD 3.99 per unit. No sales or losses were observed in this simulation. Both prices satisfy the database price-range check, so the approved reference is essential for deciding which value to keep.
+The discrepancy was **CAD 3.99 per unit**. The simulation did not model sales or financial losses.
 
-## How the pieces fit together
+## System architecture
 
 ```mermaid
 flowchart TD
@@ -110,6 +125,15 @@ JOIN products p ON p.sku = pp.sku
 WHERE s.store_id = 'STR002' AND p.sku = 'SKU00001';
 ```
 
+## About the author
+
+**[Alem Mekru](https://github.com/AlemMekru)** · Alemzewd Mekru Alemayehu · Burnaby, British Columbia, Canada
+
+I’m a software engineer with 13 years of experience building and supporting StakeTracker at SustaiNet Software International. My work included diagnosing production issues across C#, ASP.NET, SQL Server and third-party integrations, testing fixes and coordinating releases.
+
+I built this independent project to bring that experience into grocery retail. My focus was on the evidence a support analyst needs to explain a failed job, decide which record to quarantine and confirm that recovery worked. I designed the Oracle schema, wrote the API and Python scripts, configured the Control-M workflows and documented the incident.
+
 ## License
 
 [MIT](LICENSE)
+
