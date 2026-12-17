@@ -1,0 +1,17 @@
+{
+  "GroceryRetail_Incident_001": {
+    "Type": "Folder",
+    "ControlmServer": "workbench",
+    "Application": "GroceryRetail",
+    "SubApplication": "IncidentManagement",
+    "Description": "INC-001 conflicting promotional pricing simulation",
+
+    "Validate_Pricing_INC001": {
+      "Type": "Job:Command",
+      "Host": "workbench",
+      "RunAs": "workbench",
+      "Description": "Detect conflicting promotional pricing and report validation failure",
+      "Command": "/usr/bin/curl -sS -i --max-time 70 -X POST 'http://172.17.0.1:5080/api/pricing/validate?scenario=incident' | awk 'NR==1 {code=$2} {print} END {exit (code==200 ? 0 : 1)}'"
+    }
+  }
+}
