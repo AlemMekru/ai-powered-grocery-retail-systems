@@ -1,25 +1,69 @@
 # AI-Powered Mission-Critical Grocery Retail Systems
 
-**Grocery pricing validation and incident recovery** · Built by [Alem Mekru](https://github.com/AlemMekru)
+**Enterprise Application Support, Incident Management & Workflow Automation**
 
-I built this project to show how an application support team can catch conflicting promotional prices before a grocery chain imports them, investigate a failed overnight job, and verify that the corrected file is safe to load.
+[**Alem Mekru**](https://github.com/AlemMekru) · Senior Software Engineer · MSc in Artificial Intelligence · PhD Researcher in Applied AI
 
-The simulation covers **300 stores, 100 products and 30,000 store-specific prices**. It uses synthetic data so anyone can reproduce the failure and recovery without access to a retailer’s systems.
+Before stores open, a retail support team needs to know whether each store has one approved promotional price for every product. If the overnight feed fails, the team must identify the affected records, explain the failure and verify the correction before the next import.
 
-**Current release:** Rule-based validation, incident recovery and Oracle reconciliation. The project title reflects a longer-term goal of adding AI-assisted incident analysis. The current workflow uses no AI model.
+This independent engineering project simulates that workflow across **300 stores, 100 products and 30,000 store-specific prices**. It connects batch job monitoring, application diagnostics, data recovery and Oracle reconciliation using synthetic retail data.
 
-[Incident investigation](incidents/INC-001/README.md) · [Control-M execution report](docs/controlm-execution-report.md) · [Oracle schema](database/scripts/001_create_retail_schema.sql) · [About the author](#about-the-author)
+**Current release** · Pricing validation and recovery use deterministic rules. The planned AI component will help analysts interpret job logs and propose next steps. An operator will retain control over recovery decisions.
 
-## What the system does
+[Incident report](incidents/INC-001/README.md) · [Control-M execution report](docs/controlm-execution-report.md) · [Run the demo](#reproduce-the-incident) · [Roadmap](#roadmap)
 
-| Support task | Implementation |
+## Business scenarios
+
+| Operational question | How the current release answers it |
 | --- | --- |
-| Monitor a pricing batch | BMC Control-M Workbench runs in Docker and calls a C# ASP.NET Core 10 API on Ubuntu. |
-| Diagnose a failure | The Python validator identifies the conflicting store, SKU, line number and prices. The API returns HTTP 422 and the Control-M job fails. |
-| Recover the feed | An operator runs a Python script to compare the incident file with the approved feed, quarantine the extra row and preserve the original evidence. |
-| Verify the data | The operator revalidates the recovered CSV. A separate Oracle ETL process loads the approved baseline and reconciles row counts before committing. |
+| Is the overnight promotion file ready to import? | Check required fields, prices, currency and duplicate store–product pairs. |
+| Why did the batch job fail? | Trace the Control-M result through the API response to the exact CSV line, store, SKU and conflicting prices. |
+| Which price should the store use? | Compare incoming rows with the approved reference file and quarantine unmatched records. |
+| Is the corrected file complete? | Revalidate the recovered file and verify that all 30,000 unique prices remain. |
+| Did Oracle receive the approved baseline? | Reconcile row counts before commit and verify the committed data from a separate SQL session. |
 
-## INC-001 · Two prices for the same bananas
+## Technology stack
+
+| Component | Technology | Implementation |
+| --- | --- | --- |
+| Workload automation | BMC Control-M Workbench 9.20.200, Automation API | [JSON job definitions](controlm/workflows/) for baseline and incident validation |
+| Application services | C#, ASP.NET Core 10, Kestrel | [REST API](src/GroceryRetail.Api/Program.cs) for health checks, validation and execution logs |
+| Data integration | Python 3.12, CSV, python-oracledb | [ETL scripts](etl/) for generation, validation, quarantine, recovery and batch loading |
+| Relational database | Oracle Database 26ai via FreeSQL, SQL | [Store, product and pricing tables](database/scripts/001_create_retail_schema.sql) with primary keys, foreign keys and check constraints |
+| Infrastructure | Ubuntu Server 24.04 LTS, Docker Engine | Control-M runs in a container. The API and Python scripts run on the host. |
+| Operations | Bash, curl, awk | HTTP checks and conversion of validation failures into job exit codes |
+| Version control | Git, GitHub | Source, workflows, SQL scripts, synthetic test data and incident documentation |
+
+## Implementation status
+
+- [x] Deploy Control-M Workbench on Ubuntu with Docker and verify Automation API authentication.
+- [x] Execute the [baseline job](controlm/workflows/nightly_pricing_validation.json) and inspect its status, output and event log.
+- [x] Reproduce a [failed pricing job](controlm/workflows/pricing_incident_001.json) and trace it to one conflicting record.
+- [x] Run recovery manually, quarantine the extra row and verify the recovered file through the API.
+- [x] Load the approved baseline into Oracle and independently verify 30,400 rows across three tables.
+- [ ] Schedule recurring runs and add an operator approval step before automated recovery.
+- [ ] Evaluate AI-assisted diagnosis against documented incidents.
+
+## System architecture
+
+```mermaid
+flowchart TD
+    J["Control-M job in Docker"] -->|POST scenario| A["ASP.NET Core API"]
+    A --> V["Python validator"]
+    V -->|API requests only| H["HTTP 200 or 422"]
+    H --> S["Control-M job status"]
+    R["Operator runs recovery"] --> Q["Quarantine CSV"]
+    R --> F["Recovered CSV"]
+    F -->|Revalidate| V
+    B["Approved baseline CSV"] -->|Reference| R
+    B --> L["Operator runs Oracle loader"]
+    L -->|Local validation| V
+    L -->|After successful validation| D["Oracle batch insert and reconciliation"]
+```
+
+The two Control-M jobs were run on demand. The Oracle loader independently calls the validator and checks its exit code. Only the API path produces an HTTP response. Recovery and database loading are separate operator actions.
+
+## INC-001 · Conflicting promotional prices
 
 At store `STR002`, the approved promotional price for `SKU00001` was **CAD 4.00**. A second row listed **CAD 0.01**. Both prices were positive and below the regular price of CAD 4.70, so a range check alone would have accepted either one. Comparing the two rows with the approved feed showed which price to keep.
 
@@ -33,22 +77,12 @@ At store `STR002`, the approved promotional price for `SKU00001` was **CAD 4.00*
 
 The discrepancy was **CAD 3.99 per unit**. The simulation did not model sales or financial losses.
 
-## System architecture
+## Engineering objectives
 
-```mermaid
-flowchart TD
-    C["Control-M Workbench in Docker"] -->|HTTP POST| A["ASP.NET Core 10 API on Ubuntu"]
-    A --> V["Python pricing validator"]
-    V -->|Exit code and logs| A
-    A -->|HTTP response| C
-    R["Operator runs recovery script"] --> Q["Quarantined row"]
-    R --> F["Recovered CSV"]
-    F -->|Revalidation| V
-    L["Operator runs Oracle loader"] -->|Checks approved CSV| V
-    L -->|After validation| D["Oracle Database 26ai"]
-```
-
-The two [Control-M workflows](controlm/workflows/) were run on demand. They exercise validation for the approved feed and the incident feed. Recovery and the initial Oracle load were separate operator actions.
+- **Make failures diagnosable.** Connect job output to an execution ID and a specific source record so another analyst can reproduce the issue.
+- **Preserve evidence.** Keep the original incident file and write rejected rows separately with their source line numbers.
+- **Protect the database.** Validate before loading, enforce a unique store–SKU pair and roll back failed imports.
+- **Verify recovery independently.** Check the recovered file and use SQL to verify the approved baseline in Oracle.
 
 ## Reproduce the incident
 
@@ -125,13 +159,24 @@ JOIN products p ON p.sku = pp.sku
 WHERE s.store_id = 'STR002' AND p.sku = 'SKU00001';
 ```
 
-## About the author
+## Roadmap
 
-**[Alem Mekru](https://github.com/AlemMekru)** · Alemzewd Mekru Alemayehu · Burnaby, British Columbia, Canada
+The following scenarios and technologies are planned or under consideration.
 
-I’m a software engineer with 13 years of experience building and supporting StakeTracker at SustaiNet Software International. My work included diagnosing production issues across C#, ASP.NET, SQL Server and third-party integrations, testing fixes and coordinating releases.
+| Area | Proposed work |
+| --- | --- |
+| AI-assisted incident diagnosis | Evaluate whether an LLM can summarize a failed job, cite the relevant log lines and recommend checks using retrieval-augmented generation (RAG) over runbooks. |
+| Human oversight | Explore read-only access to diagnostic tools through Model Context Protocol (MCP). Require human approval before any corrective action. |
+| Database troubleshooting | Use Oracle execution plans to investigate slow queries and explore PL/SQL for reconciliation and audit procedures. |
+| Retail operations | Extend the simulation to inventory reconciliation, point-of-sale transaction exceptions and supplier feed validation. |
+| Application server support | Explore a Java service on WildFly to simulate failures across application boundaries. |
 
-I built this independent project to bring that experience into grocery retail. My focus was on the evidence a support analyst needs to explain a failed job, decide which record to quarantine and confirm that recovery worked. I designed the Oracle schema, wrote the API and Python scripts, configured the Control-M workflows and documented the incident.
+## Author
+
+**[Alem Mekru](https://github.com/AlemMekru)** · Burnaby, British Columbia, Canada  
+Senior Software Engineer | MSc in Artificial Intelligence | PhD Researcher in Applied AI
+
+My work spans enterprise software engineering and applied AI. I’m interested in how support teams can use AI to investigate operational failures while keeping each recommendation traceable to evidence and each recovery decision under human control.
 
 ## License
 
