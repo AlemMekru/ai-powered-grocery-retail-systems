@@ -2,7 +2,7 @@
 
 **Enterprise Application Support, Incident Management & Workflow Automation**
 
-[**Alem Mekru**](https://github.com/AlemMekru) · Senior Software Engineer · MSc in Artificial Intelligence · PhD Researcher in Applied AI
+Built by [Alem Mekru](https://github.com/AlemMekru)
 
 Before stores open, a retail support team needs to know whether each store has one approved promotional price for every product. If the overnight feed fails, the team must identify the affected records, explain the failure and verify the correction before the next import.
 
@@ -174,11 +174,8 @@ The following scenarios and technologies are planned or under consideration.
 ## Author
 
 **[Alem Mekru](https://github.com/AlemMekru)** · Burnaby, British Columbia, Canada  
-Senior Software Engineer | MSc in Artificial Intelligence | PhD Researcher in Applied AI
-
-My work spans enterprise software engineering and applied AI. I’m interested in how support teams can use AI to investigate operational failures while keeping each recommendation traceable to evidence and each recovery decision under human control.
+I built this simulation to answer a practical support question. When a pricing job fails, how can the next person on shift identify the affected item and verify the fix? I wrote the validation and recovery scripts, configured the Control-M jobs and documented the incident so another analyst can reproduce it.
 
 ## License
 
 [MIT](LICENSE)
-
